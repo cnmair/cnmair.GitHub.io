@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#12151a">
+  <meta name="description" content="공개 원본이 연결된 유튜브 링크에서 MP3·MP4를 받거나, 내 MP4를 기기 안에서 MP3로 바꾸세요.">
+  <title>소리 작업실 · MP3 변환 | C&amp;M Air</title>
+  <link rel="icon" href="./brand.png">
+  <link rel="stylesheet" href="./studio.css">
+  <script type="module" src="./studio.js"></script>
+</head>
+<body>
+  <header class="top"><div class="bar">
+    <a class="brand" href="https://cnmair.github.io/"><img src="./brand.png" width="40" height="40" alt="">C&amp;M Air</a>
+    <a class="channel" href="https://www.youtube.com/@cnmair">YouTube 채널</a>
+  </div></header>
+  <main>
+    <div class="intro">
+      <h1>소리 작업실<span aria-hidden="true">.</span></h1>
+      <p>영상에서 소리만 꺼내 MP3로 저장하세요.</p>
+    </div>
+    <section class="desk" aria-label="미디어 변환기">
+      <div role="tablist" aria-label="원본 선택 방법" class="tabs">
+        <button type="button" id="link-tab" role="tab" aria-selected="true" aria-controls="link-panel">유튜브 링크</button>
+        <button type="button" id="file-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="file-panel">내 파일</button>
+      </div>
+      <div class="panel">
+        <div id="link-panel" role="tabpanel" aria-labelledby="link-tab">
+          <form id="lookup" novalidate>
+            <div class="row-label"><label for="video-url">영상 링크</label><button type="button" class="text-action" id="sample">예제 링크 넣기</button></div>
+            <input id="video-url" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="유튜브 링크를 붙여 넣으세요" aria-describedby="link-note">
+            <p class="hint" id="link-note">배포용 원본이 연결된 유튜브 링크 또는 HTTPS MP4 원본 주소를 사용할 수 있습니다.</p>
+            <button class="primary" type="submit">원본 찾기</button>
+          </form>
+        </div>
+        <div id="file-panel" role="tabpanel" aria-labelledby="file-tab" hidden>
+          <p class="field-title">변환할 파일</p>
+          <label class="file-picker" for="local-file">영상·오디오 선택</label>
+          <input id="local-file" class="file-input" type="file" accept="video/mp4,video/quicktime,audio/*,.mp4,.m4v,.mov,.m4a,.wav,.mp3">
+          <p class="hint">파일은 기기 안에서 처리합니다. 모바일 변환은 200 MiB·20분까지 지원합니다.</p>
+        </div>
+        <p id="status" role="status" aria-live="polite" hidden></p>
+        <div id="missing" class="extra" hidden>
+          <label for="linked-file" class="file-picker">이 영상의 내 원본 선택</label>
+          <input id="linked-file" class="file-input" type="file" accept="video/mp4,video/quicktime,audio/*,.mp4,.m4v,.mov,.m4a,.wav,.mp3">
+          <label class="remember"><input id="remember" type="checkbox"> 이 기기에서 이 링크와 파일 기억</label>
+          <a class="secondary-link" href="https://support.google.com/youtube/answer/56100?hl=ko" target="_blank" rel="noopener">내 업로드 영상 저장 방법</a>
+        </div>
+        <div id="direct-help" hidden><a id="direct-open" class="secondary-link" target="_blank" rel="noopener noreferrer">원본 주소 열기</a></div>
+        <div id="result" class="result" hidden>
+          <div class="details"><span id="result-type" class="type"></span><h2 id="result-title"></h2><p id="result-meta"></p></div>
+          <p id="credit" class="credit" hidden></p>
+          <div id="busy" hidden><progress id="progress" max="100"></progress><span id="progress-text"></span></div>
+          <div class="actions">
+            <button type="button" id="convert" class="primary" hidden>MP3 만들기</button>
+            <a id="audio-save" class="primary" hidden download>MP3 저장</a>
+            <a id="video-save" class="secondary" hidden download>MP4 저장</a>
+          </div>
+          <audio id="listen" controls preload="none" aria-label="MP3 미리 듣기" hidden></audio>
+          <button type="button" id="forget" class="text-action" hidden>이 기기에서 연결 해제</button>
+        </div>
+      </div>
+    </section>
+    <details class="help">
+      <summary>아이폰에 파일을 저장하려면?</summary>
+      <p>Safari에서 <b>MP3 저장</b> 또는 <b>MP4 저장</b>을 누르고 다운로드를 선택하세요. 파일 앱의 다운로드 폴더에서 열 수 있습니다. 영상이 재생 화면으로 열리면 공유 메뉴에서 <b>파일에 저장</b>을 선택하세요. 사진 앱에도 보관하려면 저장한 동영상을 열어 <b>공유 › 비디오 저장</b>을 선택하세요. 표시되는 메뉴는 영상 형식과 iOS 버전에 따라 다릅니다.</p>
+    </details>
+    <details class="help">
+      <summary>어떤 링크와 파일을 쓸 수 있나요?</summary>
+      <p>일반 유튜브 주소, youtu.be, Shorts 주소에서 등록된 배포용 원본을 찾습니다. 미등록 링크에는 본인이 가진 원본을 연결할 수 있습니다. 이 연결은 선택한 브라우저에만 보관됩니다. 외부 MP4 주소는 파일 제공처가 브라우저의 읽기를 허용해야 합니다.</p>
+      <p>내 파일은 브라우저가 재생할 수 있는 MP4, MOV, M4A, WAV 등을 지원합니다. 음성 트랙을 192 kbps MP3로 변환합니다. 공개 원본에 타인의 음악이 담겨 있다면 음원 배포 권한도 확인해 주세요.</p>
+    </details>
+    <noscript>링크 조회와 파일 변환을 위해 브라우저에서 JavaScript를 켜 주세요.</noscript>
+  </main>
+  <footer><span>C&amp;M Air · Music &amp; Travel</span><a href="./credits.html">음원·소프트웨어 출처</a></footer>
+</body>
+</html>
