@@ -1,4 +1,5 @@
-import {sourceFor, fileStem, sizeLabel, timeLabel, remembered} from "./inputs.js";
+import {sourceFor, fileStem, sizeLabel, timeLabel, remembered} from "./inputs.js?v=2";
+import {sourcePages} from "./source-pages.js";
 
 const by = id => document.getElementById(id);
 const maxBytes = 200 * 1024 * 1024;
@@ -32,6 +33,9 @@ function clear() {
   for (const url of objectURLs.splice(0)) URL.revokeObjectURL(url);
   for (const id of ["missing","result","direct-help","convert","audio-save","video-save","listen","busy","forget","credit"]) by(id).hidden = true;
   for (const id of ["audio-save","video-save","direct-open"]) by(id).removeAttribute("href");
+  by("youtube-open")?.removeAttribute("href");
+  const editionPage = by("edition-page");
+  if (editionPage) { editionPage.hidden = true; editionPage.removeAttribute("href"); }
   by("remember").checked = false;
   for (const id of ["local-file","linked-file"]) by(id).value = "";
   status();
@@ -100,20 +104,32 @@ function showEntry(item) {
 function useFile(file, kind = "내 파일") {
   currentFile = file;
   by("missing").hidden = true;
-  const video = file.type.startsWith("video/") || /\.(mp4|mov|m4v)$/i.test(file.name);
   result(kind, file.name, sizeLabel(file.size));
-  if (video) {
-    const ext = (file.name.match(/\.(mp4|mov|m4v)$/i)?.[1] || "").toUpperCase();
-    offer("video-save", objectURL(file), file.name, (ext || "원본 영상") + " 저장");
+  if (!file.size) {
+    status("비어 있는 파일입니다. 다른 파일을 선택하세요.", "error");
+    return;
   }
-  by("convert").hidden = file.size > maxBytes || !file.size;
-  if (!file.size) status("비어 있는 파일입니다. 다른 파일을 선택하세요.", "error");
-  else if (file.size > maxBytes) status(limitMessage, "error");
+  const ext = file.name.match(/\.([a-z0-9]{1,8})$/i)?.[1].toUpperCase();
+  if (ext === "MP3") {
+    audioReady(objectURL(file), file.name);
+    status("원본 MP3를 그대로 저장할 수 있습니다.");
+    return;
+  }
+  const video = file.type.startsWith("video/") || ["MP4","MOV","M4V"].includes(ext);
+  const label = video ? (ext || "원본 영상") + " 저장" : (ext ? ext + " 원본 저장" : "원본 저장");
+  offer("video-save", objectURL(file), file.name, label);
+  by("convert").hidden = file.size > maxBytes;
+  if (file.size > maxBytes) status(limitMessage, "error");
   else status("MP3 만들기를 누르면 이 기기에서 변환합니다.");
 }
-async function remoteFile(url, signal) {
+async function remoteFile({url, mediaType}, signal) {
   const response = await fetch(url, {credentials:"omit", referrerPolicy:"no-referrer", signal});
   if (!response.ok) throw new Error("원본 파일을 열 수 없습니다.");
+  const responseType = (response.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (["text/html","application/xhtml+xml","application/json"].includes(responseType)) {
+    await response.body?.cancel();
+    throw new Error("이 주소는 웹페이지를 엽니다. 제공처의 다운로드 파일 주소를 사용하세요.");
+  }
   const tooLarge = () => new Error(limitMessage);
   if (Number(response.headers.get("Content-Length")) > maxBytes) { await response.body?.cancel(); throw tooLarge(); }
   if (!response.body) throw new Error("이 브라우저에서는 원본을 파일로 저장한 뒤 선택해 주세요.");
@@ -130,7 +146,7 @@ async function remoteFile(url, signal) {
   } finally { reader.releaseLock(); }
   let name = new URL(url).pathname.split("/").pop() || "원본.mp4";
   try { name = decodeURIComponent(name); } catch { /* keep the literal path component */ }
-  return new File(chunks, name.replace(/[\\/]/g,"-"), {type:"video/mp4"});
+  return new File(chunks, name.replace(/[\\/]/g,"-"), {type:mediaType || "video/mp4"});
 }
 by("sample").onclick = () => {
   clear();
@@ -147,7 +163,7 @@ by("lookup").onsubmit = async event => {
     target = sourceFor(by("video-url").value);
     status("원본을 확인하고 있습니다…");
     if (target.url) {
-      const file = await remoteFile(target.url, controller.signal);
+      const file = await remoteFile(target, controller.signal);
       if (run === generation) useFile(file, "원본 주소");
       return;
     }
@@ -166,8 +182,17 @@ by("lookup").onsubmit = async event => {
       useFile(new File([local.blob], local.name, {type:local.blob.type}), "이 기기에 연결된 원본");
       by("forget").hidden = false;
     } else {
+      const openVideo = by("youtube-open");
+      if (openVideo) openVideo.href = "https://www.youtube.com/watch?v=" + target.id;
+      const source = sourcePages.get(target.id);
+      const editionPage = by("edition-page");
+      if (source && editionPage) {
+        editionPage.href = source.url;
+        editionPage.textContent = source.label;
+        editionPage.hidden = false;
+      }
       by("missing").hidden = false;
-      status("이 링크에는 등록된 공개 원본이 없습니다. 가지고 있는 원본 파일을 선택하세요.");
+      status((source ? source.title + "입니다." : "영상 주소를 인식했습니다.") + " 이 영상의 다운로드용 원본이 소리 작업실에 등록되어 있지 않습니다.");
     }
   } catch (error) {
     if (run !== generation) return;
@@ -278,3 +303,9 @@ by("convert").onclick = async () => {
     worker.postMessage({type:"start", channels:audio.numberOfChannels, sampleRate:audio.sampleRate});
   } catch (error) { failed(error.message); }
 };
+
+const sharedId = new URLSearchParams(location.search).get("v");
+if (/^[A-Za-z0-9_-]{11}$/.test(sharedId || "")) {
+  by("video-url").value = "https://youtu.be/" + sharedId;
+  by("lookup").requestSubmit();
+}

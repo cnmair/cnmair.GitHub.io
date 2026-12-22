@@ -1,9 +1,13 @@
 const youtubeHosts = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"]);
 const shortHosts = new Set(["youtu.be", "www.youtu.be"]);
+const directTypes = new Map([
+  ["mp3", "audio/mpeg"], ["wav", "audio/wav"], ["m4a", "audio/mp4"],
+  ["mp4", "video/mp4"], ["m4v", "video/mp4"]
+]);
 
 export function sourceFor(text) {
   const value = text.trim();
-  const error = () => new Error("일반 영상, Shorts 링크 또는 HTTPS MP4 원본 주소를 넣어 주세요.");
+  const error = () => new Error("유튜브 영상·Shorts 링크 또는 HTTPS MP3·WAV·M4A·MP4 파일 주소를 넣어 주세요.");
   if (!value || value.length > 8192) throw error();
   let url;
   try {
@@ -18,8 +22,10 @@ export function sourceFor(text) {
     if (path.length === 1 && path[0] === "watch" && url.searchParams.getAll("v").length === 1)
       id = url.searchParams.get("v");
     if (path.length === 2 && ["shorts", "live", "embed"].includes(path[0])) id = path[1];
-  } else if (url.protocol === "https:" && /\.(?:mp4|m4v)$/i.test(url.pathname)) {
-    return {url: url.href};
+  } else if (url.protocol === "https:") {
+    const extension = url.pathname.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+    const mediaType = directTypes.get(extension);
+    if (mediaType) return {url: url.href, mediaType};
   }
   if (!/^[\w-]{11}$/.test(id || "")) throw error();
   return {id};
